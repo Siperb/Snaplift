@@ -5,10 +5,25 @@ Snap Store **edge** channel through the `snapcraft` CLI. Promotion to stable is 
 user in the Snap Store dashboard. Built with **Wails v2** (Go + native webview) and shipped
 as a single no-installer binary: Windows (amd64 exe) and macOS (universal `.app`).
 
+**Always use this file and [MEMORY.md](./MEMORY.md) in this project.** Read both at the start
+of every session, and keep both up to date as work lands.
+
+## Memory
+
+**`MEMORY.md` in this repo is the persistent memory for Snaplift work.** It has two sections:
+
+- **Architecture**: the current truth (decisions, constraints, gotchas, open questions).
+  Edit in place; rewrite or delete stale entries.
+- **Session Log**: append-only, new blocks at the bottom, never edit past blocks.
+
+Never use `.claude/` or any hidden/internal memory store: it does not sync via Dropbox.
+Cross-repo matters also get a note in the workspace-level `../_memory/`.
+
 ## Key files
 
 | File | Purpose |
 |------|---------|
+| `CLAUDE.md`, `MEMORY.md` | This guide + the persistent memory (always use both) |
 | `main.go` | Wails app: window options, bindings, native file drop |
 | `app.go` | Backend bound to JS (`window.go.main.App.*`): tool detection, auth file, snap inspection, upload (streams `log` events) |
 | `version.go` | `Version` (`__VERSION__` placeholder) + `GetVersion()` |

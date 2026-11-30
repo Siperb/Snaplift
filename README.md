@@ -132,8 +132,9 @@ Put the resulting `snapcraft-login` next to Snaplift (or import it).
 - **`snapcraft` must be installed** on the machine doing the upload. This app is
   a visual front-end; it does not bundle snapcraft. snapcraft is Linux-first
   (`sudo snap install snapcraft --classic`); on macOS use Homebrew
-  (`brew install snapcraft`); on Windows use WSL. Red badge ⇒ upload disabled
-  until it is found.
+  (`brew install snapcraft`). On Windows snapcraft runs inside WSL, which
+  Snaplift can't call into yet (see `MEMORY.md`, Open questions). Red badge ⇒
+  upload disabled until it is found.
 - Uploading only **delivers** to a channel. Promotion to a public release
   channel is done by logging in to the Snap Store dashboard — use the in-app
   button.
@@ -143,6 +144,7 @@ Put the resulting `snapcraft-login` next to Snaplift (or import it).
 ## Project layout
 
 ```
+CLAUDE.md, MEMORY.md    project guide + persistent memory (decisions, session log)
 VERSION                 the version (Siperb convention)
 main.go                 Wails app: window, options, bindings
 app.go                  backend: tool detection, auth, snap inspection, upload
