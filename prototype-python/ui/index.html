@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Snap Uploader</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- Title bar -->
+  <header class="titlebar">
+    <div class="titlebar__left">
+      <span class="app-glyph" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="20" height="20"><path d="M12 2 3 6.5v11L12 22l9-4.5v-11L12 2Zm0 2.2 6.2 3.1L12 10.4 5.8 7.3 12 4.2ZM5 9.1l6 3v7.3l-6-3V9.1Zm14 0v7.3l-6 3v-7.3l6-3Z"/></svg>
+      </span>
+      <div class="titlebar__text">
+        <div class="titlebar__title">Snap Uploader</div>
+        <div class="titlebar__subtitle">Deliver to the Snap Store edge channel</div>
+      </div>
+    </div>
+    <div class="titlebar__right">
+      <div id="env-badge" class="badge badge--muted" title="snapcraft CLI status">
+        <span class="dot"></span><span id="env-badge-text">Checking…</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Auth bar -->
+  <section class="authbar">
+    <div class="authbar__status">
+      <span id="auth-dot" class="dot dot--idle"></span>
+      <div>
+        <div class="authbar__label">Snap Store credentials</div>
+        <div id="auth-detail" class="authbar__detail">No auth file selected</div>
+      </div>
+    </div>
+    <div class="authbar__actions">
+      <button id="btn-locate-auth" class="btn btn--ghost">Auto-locate</button>
+      <button id="btn-import-auth" class="btn btn--ghost">Import auth file…</button>
+    </div>
+  </section>
+
+  <!-- Snap name field -->
+  <section class="namebar">
+    <label class="namebar__label" for="snap-name">Snap name</label>
+    <input id="snap-name" class="namebar__input" type="text" placeholder="e.g. siperb-phone (used for status &amp; the dashboard)" />
+  </section>
+
+  <!-- Architecture slots -->
+  <main class="slots">
+    <div class="slot" data-arch="amd64">
+      <div class="slot__arch">
+        <div class="slot__arch-name">AMD64</div>
+        <div class="slot__arch-sub">x86-64 / Intel</div>
+      </div>
+      <div class="slot__drop" data-arch="amd64">
+        <div class="slot__empty">
+          <svg class="slot__cloud" viewBox="0 0 24 24" width="30" height="30"><path d="M12 4a6 6 0 0 1 5.92 5.02A4.5 4.5 0 0 1 17.5 18H7a5 5 0 0 1-1-9.9A6 6 0 0 1 12 4Zm-.75 5.19-2.5 2.5 1.06 1.06 1.19-1.19V16h1.5v-4.44l1.19 1.19 1.06-1.06-2.5-2.5a.75.75 0 0 0-1 0Z"/></svg>
+          <div class="slot__hint">Drop <b>amd64</b> .snap here</div>
+          <button class="btn btn--small slot__pick" data-arch="amd64">Choose file…</button>
+        </div>
+        <div class="slot__file" hidden>
+          <div class="slot__file-main">
+            <div class="slot__file-name"></div>
+            <div class="slot__file-meta"></div>
+          </div>
+          <div class="slot__file-right">
+            <span class="slot__state badge badge--muted">Ready</span>
+            <button class="btn btn--tiny slot__clear" title="Remove">✕</button>
+          </div>
+        </div>
+      </div>
+      <div class="slot__progress"><div class="slot__bar"></div></div>
+    </div>
+
+    <div class="slot" data-arch="arm64">
+      <div class="slot__arch">
+        <div class="slot__arch-name">ARM64</div>
+        <div class="slot__arch-sub">aarch64 / Apple&nbsp;Silicon</div>
+      </div>
+      <div class="slot__drop" data-arch="arm64">
+        <div class="slot__empty">
+          <svg class="slot__cloud" viewBox="0 0 24 24" width="30" height="30"><path d="M12 4a6 6 0 0 1 5.92 5.02A4.5 4.5 0 0 1 17.5 18H7a5 5 0 0 1-1-9.9A6 6 0 0 1 12 4Zm-.75 5.19-2.5 2.5 1.06 1.06 1.19-1.19V16h1.5v-4.44l1.19 1.19 1.06-1.06-2.5-2.5a.75.75 0 0 0-1 0Z"/></svg>
+          <div class="slot__hint">Drop <b>arm64</b> .snap here</div>
+          <button class="btn btn--small slot__pick" data-arch="arm64">Choose file…</button>
+        </div>
+        <div class="slot__file" hidden>
+          <div class="slot__file-main">
+            <div class="slot__file-name"></div>
+            <div class="slot__file-meta"></div>
+          </div>
+          <div class="slot__file-right">
+            <span class="slot__state badge badge--muted">Ready</span>
+            <button class="btn btn--tiny slot__clear" title="Remove">✕</button>
+          </div>
+        </div>
+      </div>
+      <div class="slot__progress"><div class="slot__bar"></div></div>
+    </div>
+  </main>
+
+  <!-- Action bar -->
+  <section class="actionbar">
+    <div class="actionbar__channel">
+      <label for="channel">Channel</label>
+      <select id="channel">
+        <option value="edge" selected>edge</option>
+        <option value="beta">beta</option>
+        <option value="candidate">candidate</option>
+      </select>
+    </div>
+    <div class="actionbar__spacer"></div>
+    <button id="btn-dashboard" class="btn btn--ghost">Open Snap Store → promote to release</button>
+    <button id="btn-deliver" class="btn btn--primary" disabled>Deliver</button>
+  </section>
+
+  <!-- Log / console -->
+  <section class="console">
+    <div class="console__head">
+      <span>Activity</span>
+      <button id="btn-clear-log" class="btn btn--tiny">Clear</button>
+    </div>
+    <pre id="log" class="console__body"></pre>
+  </section>
+
+  <script src="app.js"></script>
+</body>
+</html>

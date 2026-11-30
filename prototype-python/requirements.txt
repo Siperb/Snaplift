@@ -1,0 +1,5 @@
+pywebview>=5.0
+# Windows only: pythonnet is pulled in automatically by pywebview for the
+# WebView2 backend. macOS uses the built-in WKWebView via pyobjc, also
+# installed automatically by pywebview.
+pyinstaller>=6.0

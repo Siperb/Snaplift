@@ -424,3 +424,30 @@ FodyWeavers.xsd
 
 # Official VS Code C# Dev Kit Extension exclusion
 #*.lscache
+
+
+
+*/.DS_Store
+*.DS_Store
+.DS_Store
+# ---------------------------------------------------------------------------
+# Snaplift
+# ---------------------------------------------------------------------------
+# Credentials: never commit the exported Snap Store login
+snapcraft-login
+*.snapcraft-login
+snap-auth*
+*.login
+# Snap packages being uploaded
+*.snap
+# Wails build output (also covered by **/[Bb]in/* above)
+build/bin/
+# build.sh / build.bat placeholder backups (restored automatically)
+*.versionbak
+# Python prototype build / env output
+prototype-python/build/
+prototype-python/dist/
+prototype-python/.buildenv/
+prototype-python/.venv/
+__pycache__/
+*.pyc

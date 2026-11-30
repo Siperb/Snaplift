@@ -1,0 +1,19 @@
+{
+  "$schema": "https://wails.io/schemas/config.v2.json",
+  "name": "Snaplift",
+  "outputfilename": "Snaplift",
+  "frontend:install": "",
+  "frontend:build": "",
+  "frontend:dev:watcher": "",
+  "frontend:dev:serverUrl": "",
+  "author": {
+    "name": "Siperb"
+  },
+  "info": {
+    "companyName": "Siperb",
+    "productName": "Snaplift",
+    "productVersion": "__VERSION__",
+    "copyright": "© Siperb",
+    "comments": "Deliver snaps to the Snap Store edge channel."
+  }
+}
