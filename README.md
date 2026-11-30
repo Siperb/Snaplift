@@ -37,9 +37,15 @@ first launch needs a one-time approval: see [First launch](#first-launch-until-b
   this app — it passes the credential to `snapcraft` via
   `SNAPCRAFT_STORE_CREDENTIALS`.
 - **Two architecture slots, always.** AMD64 (x86-64) and ARM64 (aarch64) side
-  by side. Drop or choose a `.snap` into each; the app reads name / version /
-  architecture from the file and warns on a mismatch. Dropped files are routed
-  to the matching slot automatically.
+  by side. Drop or choose a `.snap` into each. Dropped files are routed to the
+  matching slot automatically.
+- **Reads the snap's own details, like Transporter.** Snaplift reads
+  `meta/snap.yaml` and the icon straight out of the `.snap` (no unpacking, no
+  extra tools) and shows a card per architecture: icon, title, snap name,
+  version, summary, architecture, size, base, grade and confinement. It warns
+  when a file sits in the wrong slot, when the two files are different snaps or
+  different versions, and when a `devel`-grade snap can't be promoted past beta.
+  If a snap's metadata can't be read, the details fall back to the filename.
 - **Pick and put, like Transporter.** Nothing to type: the snap's name and
   version come from the files you pick. One **Deliver** button runs
   `snapcraft upload <file> --release=edge` per architecture and streams the
@@ -220,7 +226,9 @@ CLAUDE.md, MEMORY.md    project guide + persistent memory (decisions, session lo
 VERSION                 the version (Siperb convention)
 main.go                 Wails app: window, options, bindings
 app.go                  backend: auth, snap inspection, upload, dashboard
+snapmeta.go             reads meta/snap.yaml + icon from inside the .snap (pure Go)
 tools.go                snapcraft/snap detection: native, or inside WSL on Windows
+testdata/               tiny fixture snaps + make-fixtures.sh (for the tests)
 proc_*.go               hide console windows for child processes (Windows)
 tools_test.go           unit tests: `go test ./...` (CI runs them on Windows + macOS)
 version.go              Version (__VERSION__ placeholder) + GetVersion()

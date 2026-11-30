@@ -222,21 +222,31 @@ func readCredential(path string) string {
 // ---------------------------------------------------------------------------
 
 type SnapInfo struct {
-	Path      string `json:"path"`
-	Name      string `json:"name"`
-	Version   string `json:"version"`
-	Arch      string `json:"arch"`
-	ArchLabel string `json:"arch_label"`
-	Size      int64  `json:"size"`
-	Valid     bool   `json:"valid"`
-	Note      string `json:"note"`
+	Path        string   `json:"path"`
+	Name        string   `json:"name"`
+	Version     string   `json:"version"`
+	Arch        string   `json:"arch"`
+	ArchLabel   string   `json:"arch_label"`
+	Size        int64    `json:"size"`
+	Valid       bool     `json:"valid"`
+	Note        string   `json:"note"`
+	Source      string   `json:"source"` // "snap.yaml" (read from the snap) or "filename"
+	Title       string   `json:"title"`
+	Summary     string   `json:"summary"`
+	Base        string   `json:"base"`
+	Grade       string   `json:"grade"`
+	Confinement string   `json:"confinement"`
+	License     string   `json:"license"`
+	Apps        []string `json:"apps"`
+	Icon        string   `json:"icon"` // data: URL from meta/gui/icon.*
 }
 
 var snapNameRe = regexp.MustCompile(`^(?P<name>.+?)_(?P<version>[^_]+)_(?P<arch>[A-Za-z0-9]+)\.snap$`)
 
-// InspectSnap reads name / version / architecture and validates the squashfs.
+// InspectSnap validates the squashfs and reads the snap's own details from
+// meta/snap.yaml (see snapmeta.go), falling back to the filename.
 func (a *App) InspectSnap(path string) SnapInfo {
-	info := SnapInfo{Path: path, ArchLabel: "Unknown"}
+	info := SnapInfo{Path: path, ArchLabel: "Unknown", Source: "filename"}
 	fi, err := os.Stat(path)
 	if err != nil || fi.IsDir() {
 		info.Note = "File not found."
@@ -258,27 +268,20 @@ func (a *App) InspectSnap(path string) SnapInfo {
 			info.Note = "File is not a squashfs snap image."
 		}
 	}
-	base := filepath.Base(path)
-	if m := snapNameRe.FindStringSubmatch(base); m != nil {
-		info.Name = m[1]
-		info.Version = m[2]
-		if a2 := normaliseArch(m[3]); a2 != "" {
-			info.Arch = a2
-			info.ArchLabel = archLabels[a2]
+	applyFilename(&info, filepath.Base(path))
+	if info.Valid {
+		if m, err := readSnapMeta(path); err == nil && m.Name != "" {
+			applySnapMeta(&info, m)
 		} else {
-			info.ArchLabel = m[3]
-		}
-	} else {
-		for _, tok := range regexp.MustCompile(`[._-]`).Split(info.Name, -1) {
-			if a2 := normaliseArch(tok); a2 != "" {
-				info.Arch = a2
-				info.ArchLabel = archLabels[a2]
-				break
+			reason := "it has no name"
+			if err != nil {
+				reason = err.Error()
 			}
+			info.Note = strings.TrimSpace(info.Note + " Couldn't read meta/snap.yaml (" + reason + "); details come from the filename.")
 		}
-		if info.Arch == "" {
-			info.Note = strings.TrimSpace(info.Note + " Architecture not detected from filename.")
-		}
+	}
+	if info.Source == "filename" && info.Arch == "" {
+		info.Note = strings.TrimSpace(info.Note + " Architecture not detected from filename.")
 	}
 	return info
 }

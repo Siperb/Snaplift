@@ -27,10 +27,19 @@
   (falls back to using it in place if that folder is read-only); the amber dot flags content
   that doesn't look like a login. Passed to snapcraft via `SNAPCRAFT_STORE_CREDENTIALS`; the app never
   sees a password or 2FA.
-- **Always both architectures:** two slots, AMD64 and ARM64. Arch, name and version come from
-  the filename `<name>_<version>_<arch>.snap` (aliases `x86_64` → amd64, `aarch64` → arm64).
-  The squashfs magic `hsqs` is checked. A mismatched slot shows "Arch mismatch?". A dropped
-  file is routed to the slot matching its detected arch.
+- **Always both architectures:** two slots, AMD64 and ARM64. A mismatched slot shows "Arch
+  mismatch?". A dropped file is routed to the slot matching its detected arch.
+- **Snap details, Transporter style (`snapmeta.go`):** the squashfs magic `hsqs` is checked,
+  then `meta/snap.yaml` and `meta/gui/icon.{png,svg,jpg}` (≤ 512 KB, sent as a data: URL)
+  are read from inside the snap with the pure-Go `github.com/CalebQ42/squashfs` (xz, lzo,
+  lz4, zstd, gzip; CGO-free, so the Windows build is unaffected) + `gopkg.in/yaml.v3`.
+  snap.yaml is the source of truth for name, title, version, summary, base, grade,
+  confinement, license, apps and architectures (absent or "all" → "All architectures"). The
+  filename `<name>_<version>_<arch>.snap` is only the fallback (`Source: "filename"`, with a
+  note). A 170 MB real snap reads in about 0.1 s (only the metadata blocks). The card shows
+  icon (or a letter tile), title, snap name, version, summary, and arch · size · base · grade
+  · confinement. The log warns on different snaps or different versions across the slots,
+  and on `devel` grade (can't go to candidate/stable).
 - **Pick and put, like Transporter (Conrad's rule):** no fields to type in. The snap's
   name comes from the picked files (AMD64 first) and only feeds "Open Snap Store"
   (`snapcraft.io/<name>/releases`). With no files picked, that button opens the general
@@ -76,6 +85,14 @@
   `wails build`.
 - macOS hidden-inset title bar: the header needs `--wails-draggable: drag` (or the window
   can't be moved) and `body.is-mac` left padding to clear the traffic lights.
+- **`[hidden]` vs `display:flex`:** author CSS like `.slot__empty { display: flex }` overrides
+  the HTML `hidden` attribute, so "hidden" elements stayed visible (an empty slot showed a blank
+  "Ready" card; a filled slot still showed the drop prompt). Fixed globally with
+  `[hidden] { display: none !important; }`. Found only by rendering the UI.
+- **UI visual check without the native window:** serve a scratch copy of `frontend/dist` with
+  a `mock.js` that defines `window.go.main.App` / `window.runtime` (real `InspectSnap` JSON via
+  `SNAPLIFT_TEST_SNAP=… SNAPLIFT_DUMP_JSON=… go test -run RealSnap`), and open it in the
+  browser pane at 760×720.
 - **Finder-launched apps get a bare PATH** (`/usr/bin:/bin:/usr/sbin:/sbin`, no
   `/opt/homebrew/bin`). Finding snapcraft by absolute path isn't enough: snapcraft's own
   subprocesses (`unsquashfs`) use the PATH it inherits. Terminal launches hide the bug.
@@ -278,3 +295,33 @@ Result: 19/19 tests pass; Windows `go vet` is clean. End-to-end with the real sn
 PATH reproduces the exact failure (exit 70, unsquashfs); the new PATH unsquashes fine and
 stops only at the fake credential. Version 0.0.5. A real upload with Conrad's credentials
 is still to be confirmed by Conrad.
+
+-------------------------
+
+Date: 2026-11-30  
+Title: Release v0.0.5 published  
+Summary: Committed `9162b04 Version 0.0.5` (Finder-PATH / unsquashfs fix) and pushed it to
+`main` and `release`. Actions run 46404295099: Test and Build passed on windows-latest and
+macos-latest.  
+Result: https://github.com/Siperb/Snaplift/releases/tag/v0.0.5 with
+`Snaplift_0.0.5_windows-amd64.exe` (11.3 MB) and `Snaplift_0.0.5_macos-universal.zip`
+(6.8 MB).
+
+-------------------------
+
+Date: 2026-11-30  
+Title: Transporter-style snap details read from inside the snap  
+Summary: Conrad asked for Transporter-like package details when a `.snap` is picked. Added
+`snapmeta.go`: reads `meta/snap.yaml` + the icon straight out of the squashfs with the
+pure-Go `CalebQ42/squashfs` v1.4.1 + `yaml.v3`, falling back to the filename. Redesigned
+the slot into a card (icon, title, snap name, version, summary, arch · size · base · grade ·
+confinement). Added warnings for different snaps or versions across the slots and for
+`devel` grade. Fixtures in `testdata/` (xz, lzo, no-metadata) with `make-fixtures.sh`, and
+5 new tests plus an opt-in real-snap test. Rendering the UI (mock backend fed with real
+data) exposed an old bug: `hidden` was overridden by `display:flex`, so the drop prompt and
+a blank card showed when they shouldn't. Fixed with `[hidden] { display:none !important }`.
+The drop area now fills the slot.  
+Result: Conrad's real `siperb_1.11.245` amd64/arm64 snaps (172 / 165 MB) read in about
+0.1 s each: "SIPERB Softphone - SIP VoIP", 1.11.245, amd64/arm64, core20, stable, strict,
+app `siperb`, 17.5 KB icon. The rendered card showed the real icon and details. 24/24 tests
+pass; Windows `go vet` and test build are clean; the 0.0.6 build launches. Version 0.0.6.

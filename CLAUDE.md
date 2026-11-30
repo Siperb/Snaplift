@@ -26,7 +26,9 @@ Cross-repo matters also get a note in the workspace-level `../_memory/`.
 | `CLAUDE.md`, `MEMORY.md` | This guide + the persistent memory (always use both) |
 | `main.go` | Wails app: window options, bindings, native file drop |
 | `app.go` | Backend bound to JS (`window.go.main.App.*`): auth file, snap inspection, upload (streams `log` events), dashboard |
+| `snapmeta.go` | Reads `meta/snap.yaml` + `meta/gui/icon.*` from inside the snap (pure-Go `CalebQ42/squashfs`); filename fallback |
 | `tools.go` | snapcraft/snap detection and execution: native, or inside WSL on Windows (`snapTool.command`) |
+| `testdata/` | Fixture snaps (xz, lzo, no-metadata), rebuilt by `make-fixtures.sh`; `.gitignore` excludes `*.snap` except here |
 | `proc_windows.go` / `proc_other.go` | `hideConsole`: no console window per child process on Windows |
 | `tools_test.go` | Unit tests (`go test ./...`); CI runs them on Windows + macOS before building |
 | `version.go` | `Version` (`__VERSION__` placeholder) + `GetVersion()` |
@@ -61,6 +63,10 @@ Cross-repo matters also get a note in the workspace-level `../_memory/`.
 - `snapcraft-login` is a bearer credential: `.gitignore` covers it; never commit it.
 - Start every child process through `snapTool.command` (or call `hideConsole`), otherwise
   Windows flashes a console window per call.
+- Snap details come from the snap's own `meta/snap.yaml`. The filename is only a fallback,
+  so don't reintroduce filename parsing as the main source.
+- UI: `[hidden] { display: none !important; }` must stay in `style.css`. Without it,
+  `display: flex` rules override the `hidden` attribute and hidden elements reappear.
 - Never rely on the inherited PATH for native child processes: an app launched from Finder
   gets launchd's bare `/usr/bin:/bin:/usr/sbin:/sbin`. `toolEnv` sets PATH via `childPath`
   (tool's folder → inherited PATH → usual tool folders). Without it, Homebrew snapcraft

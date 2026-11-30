@@ -87,6 +87,15 @@ export namespace main {
 	    size: number;
 	    valid: boolean;
 	    note: string;
+	    source: string;
+	    title: string;
+	    summary: string;
+	    base: string;
+	    grade: string;
+	    confinement: string;
+	    license: string;
+	    apps: string[];
+	    icon: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new SnapInfo(source);
@@ -102,6 +111,15 @@ export namespace main {
 	        this.size = source["size"];
 	        this.valid = source["valid"];
 	        this.note = source["note"];
+	        this.source = source["source"];
+	        this.title = source["title"];
+	        this.summary = source["summary"];
+	        this.base = source["base"];
+	        this.grade = source["grade"];
+	        this.confinement = source["confinement"];
+	        this.license = source["license"];
+	        this.apps = source["apps"];
+	        this.icon = source["icon"];
 	    }
 	}
 	

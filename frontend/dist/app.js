@@ -127,11 +127,31 @@
     drop.classList.add("filled");
     empty.hidden = true;
     file.hidden = false;
-    $(".slot__file-name", slot).textContent = info.name + (info.version ? "  " + info.version : "");
-    const meta = [];
-    if (info.arch_label) meta.push(info.arch_label);
-    if (info.size) meta.push(fmtSize(info.size));
-    $(".slot__file-meta", slot).textContent = meta.join("  ·  ");
+    // Transporter-style card: the snap's own icon, title, version and details.
+    const wrap = $(".slot__icon-wrap", slot);
+    const img = $(".slot__icon", slot);
+    const letter = $(".slot__icon-letter", slot);
+    if (info.icon) {
+      img.src = info.icon;
+      img.hidden = false;
+      letter.textContent = "";
+      wrap.classList.add("has-icon");
+    } else {
+      img.removeAttribute("src");
+      img.hidden = true;
+      letter.textContent = (info.title || info.name || "?").charAt(0).toUpperCase();
+      wrap.classList.remove("has-icon");
+    }
+    $(".slot__file-name", slot).textContent = info.title || info.name;
+    $(".slot__file-id", slot).textContent = info.title && info.title !== info.name ? info.name : "";
+    $(".slot__file-version", slot).textContent = info.version ? "Version " + info.version : "";
+    $(".slot__file-summary", slot).textContent = info.summary || "";
+    $(".slot__file-meta", slot).textContent =
+      [info.arch_label, fmtSize(info.size), info.base, info.grade, info.confinement].filter(Boolean).join("  ·  ");
+    $(".slot__file", slot).title =
+      (info.apps && info.apps.length ? "Apps: " + info.apps.join(", ") + "\n" : "") +
+      (info.license ? "License: " + info.license + "\n" : "") +
+      (info.source === "snap.yaml" ? "Details read from the snap's meta/snap.yaml" : "Details from the filename");
 
     const stateBadge = $(".slot__state", slot);
     if (info.arch && info.arch !== arch) {
@@ -163,8 +183,21 @@
   // always a mistake, so say so (without blocking).
   function checkSameSnap() {
     const a = state.files.amd64, b = state.files.arm64;
-    if (a && b && a.name && b.name && a.name !== b.name) {
+    if (!a || !b || !a.name || !b.name) return;
+    if (a.name !== b.name) {
       logLine(`⚠ The AMD64 and ARM64 files are different snaps (${a.name} vs ${b.name}).`, "l-err");
+    } else if (a.version && b.version && a.version !== b.version) {
+      logLine(`⚠ AMD64 is version ${a.version} but ARM64 is ${b.version}.`, "l-err");
+    }
+  }
+
+  // What Snaplift learned about a newly added snap.
+  function describeSnap(arch, info) {
+    const from = info.source === "snap.yaml" ? "" : " (from filename)";
+    logLine(`Added ${arch}: ${info.title || info.name} ${info.version} · ${info.arch_label}${from}`);
+    if (info.note) logLine("  ⚠ " + info.note, "l-err");
+    if (info.grade === "devel") {
+      logLine(`  ℹ ${info.name} is grade "devel": fine for edge, but the Snap Store won't let it be promoted to candidate or stable.`);
     }
   }
 
@@ -172,8 +205,7 @@
     const info = await App().InspectSnap(path);
     state.files[arch] = info;
     renderSlot(arch);
-    logLine(`Added ${arch}: ${info.name} ${info.version} (${info.arch_label})`);
-    if (!info.valid && info.note) logLine("  ⚠ " + info.note, "l-err");
+    describeSnap(arch, info);
     checkSameSnap();
     updateDeliverState();
   }
@@ -198,7 +230,7 @@
     if (!arch) arch = state.files.amd64 ? "arm64" : "amd64"; // best guess
     state.files[arch] = info;
     renderSlot(arch);
-    logLine(`Added ${arch}: ${info.name} ${info.version} (${info.arch_label})`);
+    describeSnap(arch, info);
     checkSameSnap();
     updateDeliverState();
   }

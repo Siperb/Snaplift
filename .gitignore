@@ -442,8 +442,9 @@ snap-auth*
 *.cred
 *.creds
 *.credentials
-# Snap packages being uploaded
+# Snap packages being uploaded (the tiny test fixtures are the exception)
 *.snap
+!testdata/*.snap
 # Wails build output (also covered by **/[Bb]in/* above)
 build/bin/
 # build.sh / build.bat placeholder backups (restored automatically)
