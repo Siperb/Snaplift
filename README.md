@@ -68,8 +68,9 @@ Snaplift follows the Siperb convention:
   Windows exe properties.
 - Bump `VERSION` with each change. Commits are titled **`Version X.Y.Z`**.
 - Work lands on `main`. Pushing to the **`release`** branch runs
-  `.github/workflows/build.yml`, which builds on GitHub's runners and publishes
-  **GitHub Release `v<VERSION>`** with:
+  `.github/workflows/build.yml`, which tests and builds on GitHub's Windows and
+  macOS runners. Only when **both** pass does it publish **GitHub Release
+  `v<VERSION>`**, with:
   - `Snaplift_<VERSION>_windows-amd64.exe`
   - `Snaplift_<VERSION>_macos-universal.zip` (one `.app` for Intel + Apple Silicon)
 

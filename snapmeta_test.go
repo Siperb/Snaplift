@@ -2,10 +2,13 @@ package main
 
 import (
 	"encoding/json"
+	"io/fs"
 	"os"
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/CalebQ42/squashfs"
 )
 
 // Fixtures are built by testdata/make-fixtures.sh. Their snap.yaml says
@@ -36,6 +39,67 @@ func checkFixtureMeta(t *testing.T, path string) {
 	}
 	if !strings.HasPrefix(m.Icon, "data:image/png;base64,iVBORw0KGgo") {
 		t.Errorf("icon = %.40q…", m.Icon)
+	}
+}
+
+// strictFS reproduces, on any OS, how squashfs v1.4.1 behaves on Windows:
+// a name containing a separator is never found. Snaplift must only ever
+// pass it single path elements.
+type strictFS struct{ inner fs.FS }
+
+func hasSep(name string) bool { return strings.ContainsAny(name, `/\`) }
+
+func (s strictFS) Open(name string) (fs.File, error) {
+	if hasSep(name) {
+		return nil, &fs.PathError{Op: "open", Path: name, Err: fs.ErrNotExist}
+	}
+	return s.inner.Open(name)
+}
+
+func (s strictFS) Sub(dir string) (fs.FS, error) {
+	if hasSep(dir) {
+		return nil, &fs.PathError{Op: "sub", Path: dir, Err: fs.ErrNotExist}
+	}
+	sub, err := fs.Sub(s.inner, dir)
+	if err != nil {
+		return nil, err
+	}
+	return strictFS{sub}, nil
+}
+
+func openFixtureFS(t *testing.T, path string) fs.FS {
+	t.Helper()
+	f, err := os.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { f.Close() })
+	r, err := squashfs.NewReader(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return r.FS
+}
+
+// Regression for the v0.0.6 Windows CI failure.
+func TestSnapMetaNeverPassesSeparators(t *testing.T) {
+	strict := strictFS{openFixtureFS(t, fixtureXZ)}
+
+	// the simulator really is strict: the old code's call fails here,
+	// exactly like on Windows
+	if _, err := fs.ReadFile(strict, "meta/snap.yaml"); err == nil {
+		t.Fatal("strictFS accepted a path with a separator")
+	}
+
+	m, err := metaFromFS(strict)
+	if err != nil {
+		t.Fatalf("metaFromFS through strictFS: %v", err)
+	}
+	if m.Name != "snaplift-fixture" || m.Version != "2.3.4" || !reflect.DeepEqual(m.AppNames, []string{"phone", "sync"}) {
+		t.Errorf("name/version/apps = %q/%q/%v", m.Name, m.Version, m.AppNames)
+	}
+	if !strings.HasPrefix(m.Icon, "data:image/png;base64,") {
+		t.Errorf("icon not read through strictFS: %.30q", m.Icon)
 	}
 }
 

@@ -85,6 +85,13 @@
   `wails build`.
 - macOS hidden-inset title bar: the header needs `--wails-draggable: drag` (or the window
   can't be moved) and `body.is-mac` left padding to clear the traffic lights.
+- **squashfs v1.4.1 on Windows:** its `FS` methods run names through `filepath.Clean`, so
+  `meta/snap.yaml` becomes `meta\snap.yaml` and is then split on `/`, so every nested lookup
+  fails on Windows only. `walkInto` enters directories one element at a time and reads bare
+  file names. `strictFS` in `snapmeta_test.go` simulates the Windows behaviour on any OS.
+- **CI must be all-or-nothing:** a build job that publishes its own file releases a partial
+  version when another platform fails (v0.0.6 = Mac zip only). Only the separate `release`
+  job (`needs: build`) publishes, after checking both files exist.
 - **`[hidden]` vs `display:flex`:** author CSS like `.slot__empty { display: flex }` overrides
   the HTML `hidden` attribute, so "hidden" elements stayed visible (an empty slot showed a blank
   "Ready" card; a filled slot still showed the drop prompt). Fixed globally with
@@ -325,3 +332,23 @@ Result: Conrad's real `siperb_1.11.245` amd64/arm64 snaps (172 / 165 MB) read in
 0.1 s each: "SIPERB Softphone - SIP VoIP", 1.11.245, amd64/arm64, core20, stable, strict,
 app `siperb`, 17.5 KB icon. The rendered card showed the real icon and details. 24/24 tests
 pass; Windows `go vet` and test build are clean; the 0.0.6 build launches. Version 0.0.6.
+
+-------------------------
+
+Date: 2026-11-30  
+Title: v0.0.6 Windows test failure; partial release; fixed in 0.0.7  
+Summary: Committed `20ba7ab Version 0.0.6` and pushed it to `main` and `release`. Actions run
+46406585857: the Windows **Test** step failed (Build skipped); macOS passed, and its job
+still published Release v0.0.6 with **only the Mac zip**. The job log needs GitHub auth
+(403), so the cause was found in the library source: squashfs v1.4.1 `FS.OpenFile` and
+friends call `filepath.Clean`, which on Windows turns `meta/snap.yaml` into
+`meta\snap.yaml`, and the lookup misses, so snap details would silently fall back to the
+filename on Windows. Fix: `walkInto` (one path element per `fs.Sub`) and bare-name
+`fs.ReadFile` / `fs.Stat`, plus `TestSnapMetaNeverPassesSeparators` with a `strictFS` that
+rejects separators like Windows does (and proves the old call fails). CI restructured: the
+build jobs only upload artifacts; a `release` job (`needs: build`) publishes once every
+platform passed and both files exist.  
+Result: 25/25 tests pass on macOS; real snaps still read via snap.yaml; Windows `go vet` and
+test build are clean; the 0.0.7 build launches. Not yet run on the Windows CI runner.
+Release v0.0.6 on GitHub is Mac-only. Conrad to delete it or leave it (gh isn't
+authenticated here, and deleting needs his OK). Version 0.0.7.

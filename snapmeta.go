@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/base64"
+	"io/fs"
 	"os"
 	"path"
 	"regexp"
@@ -59,7 +60,35 @@ func readSnapMeta(p string) (snapMeta, error) {
 	if err != nil {
 		return m, err
 	}
-	raw, err := r.ReadFile("meta/snap.yaml")
+	return metaFromFS(r.FS)
+}
+
+// walkInto enters dirs one path element at a time.
+//
+// Never hand the squashfs library a path containing a separator: v1.4.1 runs
+// every name through filepath.Clean, which on Windows turns "meta/snap.yaml"
+// into `meta\snap.yaml`, so the lookup fails (seen in CI for v0.0.6).
+// Single elements are left alone by filepath.Clean on every OS.
+func walkInto(fsys fs.FS, dirs ...string) (fs.FS, error) {
+	cur := fsys
+	for _, d := range dirs {
+		sub, err := fs.Sub(cur, d)
+		if err != nil {
+			return nil, err
+		}
+		cur = sub
+	}
+	return cur, nil
+}
+
+// metaFromFS reads meta/snap.yaml and the icon from a snap's filesystem.
+func metaFromFS(fsys fs.FS) (snapMeta, error) {
+	var m snapMeta
+	meta, err := walkInto(fsys, "meta")
+	if err != nil {
+		return m, err
+	}
+	raw, err := fs.ReadFile(meta, "snap.yaml")
 	if err != nil {
 		return m, err
 	}
@@ -70,18 +99,22 @@ func readSnapMeta(p string) (snapMeta, error) {
 		m.AppNames = append(m.AppNames, name)
 	}
 	sort.Strings(m.AppNames)
-	m.Icon = readSnapIcon(r)
+	m.Icon = readSnapIcon(meta)
 	return m, nil
 }
 
 // readSnapIcon returns the snap's icon (meta/gui/icon.*) as a data: URL.
-func readSnapIcon(r squashfs.Reader) string {
-	for _, name := range []string{"meta/gui/icon.png", "meta/gui/icon.svg", "meta/gui/icon.jpg", "meta/gui/icon.jpeg"} {
-		fi, err := r.Stat(name)
+func readSnapIcon(meta fs.FS) string {
+	gui, err := walkInto(meta, "gui")
+	if err != nil {
+		return ""
+	}
+	for _, name := range []string{"icon.png", "icon.svg", "icon.jpg", "icon.jpeg"} {
+		fi, err := fs.Stat(gui, name)
 		if err != nil || fi.IsDir() || fi.Size() == 0 || fi.Size() > maxIconBytes {
 			continue
 		}
-		data, err := r.ReadFile(name)
+		data, err := fs.ReadFile(gui, name)
 		if err != nil {
 			continue
 		}

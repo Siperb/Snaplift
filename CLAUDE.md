@@ -48,9 +48,12 @@ Cross-repo matters also get a note in the workspace-level `../_memory/`.
 
 ## CI/CD
 
-- `.github/workflows/build.yml` runs on push to `release` (and manual dispatch): builds
-  `windows/amd64` and `darwin/universal`, publishes GitHub Release `v<VERSION>` with
-  `Snaplift_<VERSION>_windows-amd64.exe` and `Snaplift_<VERSION>_macos-universal.zip`
+- `.github/workflows/build.yml` runs on push to `release` (and manual dispatch). The `build`
+  matrix tests and builds `windows/amd64` and `darwin/universal` and uploads artifacts. A
+  separate `release` job (`needs: build`) publishes GitHub Release `v<VERSION>` with
+  `Snaplift_<VERSION>_windows-amd64.exe` and `Snaplift_<VERSION>_macos-universal.zip`, only
+  when every platform succeeded and both files are present. Never let build jobs publish
+  (that's how v0.0.6 went out Mac-only).
 
 ## Common pitfalls
 
@@ -65,6 +68,9 @@ Cross-repo matters also get a note in the workspace-level `../_memory/`.
   Windows flashes a console window per call.
 - Snap details come from the snap's own `meta/snap.yaml`. The filename is only a fallback,
   so don't reintroduce filename parsing as the main source.
+- Never pass a path containing `/` to the squashfs library (v1.4.1 uses `filepath.Clean`,
+  which turns `meta/snap.yaml` into `meta\snap.yaml` on Windows and the lookup fails).
+  Use `walkInto` + single file names; `TestSnapMetaNeverPassesSeparators` guards this.
 - UI: `[hidden] { display: none !important; }` must stay in `style.css`. Without it,
   `display: flex` rules override the `hidden` attribute and hidden elements reappear.
 - Never rely on the inherited PATH for native child processes: an app launched from Finder
