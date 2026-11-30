@@ -22,7 +22,8 @@ one self-contained executable:
 | **Windows 10/11** | `Snaplift_<version>_windows-amd64.exe` (one file) | nothing (WebView2 ships with Windows) |
 | **macOS** (Intel + Apple Silicon) | `Snaplift.app`, one universal bundle (~16 MB) | nothing |
 
-No Python, no runtime, no installer — double-click and go.
+No Python, no runtime, no installer — double-click and go. (Until builds are signed, the
+first launch needs a one-time approval: see [First launch](#first-launch-until-builds-are-signed).)
 
 ---
 
@@ -39,9 +40,11 @@ No Python, no runtime, no installer — double-click and go.
   by side. Drop or choose a `.snap` into each; the app reads name / version /
   architecture from the file and warns on a mismatch. Dropped files are routed
   to the matching slot automatically.
-- **Delivers to edge.** One **Deliver** button runs
-  `snapcraft upload <file> --release=<channel>` per architecture and streams
-  the output live.
+- **Pick and put, like Transporter.** Nothing to type: the snap's name and
+  version come from the files you pick. One **Deliver** button runs
+  `snapcraft upload <file> --release=edge` per architecture and streams the
+  output live. Builds always go to **edge**; you choose what gets promoted in
+  the Snap Store.
 - **Promote in the browser.** **Open Snap Store** opens
   `snapcraft.io/<name>/releases`, where you log in to the Snap backend and
   promote the tested edge build up to a release channel.
@@ -88,15 +91,67 @@ build. Live development with hot reload: `wails dev` (shows as *dev*).
 
 ---
 
-## Signing (the real reseller hurdle)
+## First launch (until builds are signed)
 
-An **unsigned** binary — in *any* language — triggers a warning the first time
-a reseller runs it:
+Release builds aren't signed with an Apple Developer ID or a Windows code-signing
+certificate yet, so the OS blocks them the first time you open them. You approve each
+download once.
 
-- **macOS Gatekeeper:** "app is damaged / unidentified developer"
-- **Windows SmartScreen:** "Windows protected your PC"
+### macOS
 
-The local build is only *ad-hoc self-signed*. To distribute cleanly:
+macOS 15 and later (including macOS 26) no longer allow *right-click → Open* for this.
+Use either way below.
+
+**System Settings (no Terminal):**
+
+1. Unzip `Snaplift_<version>_macos-universal.zip` and double-click **Snaplift**.
+2. When macOS says it can't verify the app, click **Done**, not *Move to Trash*.
+3. Open **System Settings → Privacy & Security** and scroll down to **Security**.
+4. Next to *"Snaplift" was blocked to protect your Mac*, click **Open Anyway**, approve
+   with Touch ID or your password, then click **Open**.
+
+**Terminal:** clear the download quarantine flag, and the app then opens like any other:
+
+```bash
+xattr -dr com.apple.quarantine ~/Downloads/Snaplift.app
+```
+
+Use the app's actual path if you've moved it. Keep `Snaplift.app` and your
+`snapcraft-login` file together in their own folder (e.g. `~/Snaplift/`). Don't turn
+off Gatekeeper system-wide; the single-app steps above are enough.
+
+### Windows
+
+1. If the browser warns that the file isn't commonly downloaded, keep it. In Edge:
+   **…** → **Keep** → **Show more** → **Keep anyway**.
+2. Run the `.exe`. When **Windows protected your PC** appears, click **More info** →
+   **Run anyway**.
+
+Or unblock the file before running it, either way:
+
+- Right-click the `.exe` → **Properties** → **General** → tick **Unblock** → **OK**.
+- PowerShell:
+  ```powershell
+  Unblock-File "$env:USERPROFILE\Downloads\Snaplift_*_windows-amd64.exe"
+  ```
+
+**Smart App Control:** on Windows 11 PCs where Smart App Control is **On**, unsigned
+apps are blocked outright, with no *Run anyway*. Turning it off weakens that PC's
+protection, and on many PCs it can't be turned back on without resetting Windows. For
+those PCs the answer is a signed build (see below).
+
+---
+
+## Signing (removes the first-launch step)
+
+Until builds are signed, every reseller has to do the first-launch steps above. It
+happens with an unsigned binary in *any* language:
+
+- **macOS Gatekeeper:** "Apple could not verify "Snaplift" is free of malware…"
+- **Windows SmartScreen:** "Windows protected your PC" (or a hard block under Smart
+  App Control)
+
+Snaplift's builds are only *ad-hoc self-signed*. To distribute cleanly:
 
 - **macOS:** sign + notarize with an Apple **Developer ID** ($99/yr):
   ```bash
@@ -121,7 +176,15 @@ On any machine that can log in to the Snap Store (has `snapcraft`):
 snapcraft export-login --snaps YOUR-SNAP-NAME --channels edge,beta,candidate snapcraft-login
 ```
 
-Put the resulting `snapcraft-login` next to Snaplift (or import it).
+The file can have **any name or extension** (`snapcraft-login`, `siperb.auth`,
+`login.txt`…):
+
+- **Import auth file…** accepts any file. Snaplift checks the contents and shows an amber
+  dot if the file doesn't look like an exported login. The file is copied next to the app
+  as `snapcraft-login`.
+- **Auto-locate** finds it next to the app (on macOS, in the folder that holds
+  `Snaplift.app`) when it's named `snapcraft-login`, `*.auth`, `*.cred`,
+  `*.credentials` or `snap-auth…`, or when a `.txt` / extension-less file holds the token.
 
 > It is a bearer credential — keep it private. It is git-ignored here.
 
@@ -142,7 +205,7 @@ Put the resulting `snapcraft-login` next to Snaplift (or import it).
   2. In the Ubuntu terminal: `sudo snap install snapcraft --classic`.
      If `snap` says systemd isn't running, add `[boot]` / `systemd=true` to
      `/etc/wsl.conf`, run `wsl --shutdown` in PowerShell, and try again.
-- Uploading only **delivers** to a channel. Promotion to a public release
+- Uploading only **delivers** to edge. Promotion to a public release
   channel is done by logging in to the Snap Store dashboard — use the in-app
   button.
 

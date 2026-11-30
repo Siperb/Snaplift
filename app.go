@@ -93,6 +93,7 @@ var authNamePatterns = []*regexp.Regexp{
 	regexp.MustCompile(`(?i)snap[-_.]?store[-_.]?cred`),
 	regexp.MustCompile(`(?i)snap[-_.]?auth`),
 	regexp.MustCompile(`(?i)exported[-_.]?login`),
+	regexp.MustCompile(`(?i)\.(auth|cred|creds|credentials)$`),
 }
 
 var tokenLineRe = regexp.MustCompile(`^[A-Za-z0-9+/=_.\-]{80,}$`)
@@ -149,7 +150,10 @@ func findAuthFile(dir string) string {
 		}
 	}
 	// 2. content sniff (skip dotfiles)
-	sniffExt := map[string]bool{"": true, ".txt": true, ".login": true, ".cfg": true, ".key": true}
+	sniffExt := map[string]bool{
+		"": true, ".txt": true, ".login": true, ".cfg": true, ".key": true,
+		".auth": true, ".cred": true, ".creds": true, ".credentials": true,
+	}
 	for _, e := range entries {
 		if e.IsDir() || strings.HasPrefix(e.Name(), ".") {
 			continue
@@ -176,12 +180,12 @@ func (a *App) LocateAuth() AuthResult {
 
 // ImportAuth lets the user pick an exported-login and copies it next to the app.
 func (a *App) ImportAuth() AuthResult {
+	// No file-type filter: the exported login can have any name or extension
+	// (.auth, .txt, none...). On macOS Wails merges every filter into one
+	// allowed-extensions list, so any filter would grey out other names. The
+	// content is checked after picking instead (LooksValid).
 	sel, err := wr.OpenFileDialog(a.ctx, wr.OpenDialogOptions{
-		Title: "Choose your exported snapcraft-login file",
-		Filters: []wr.FileFilter{
-			{DisplayName: "Auth / login files", Pattern: "*.txt;*.login;*.cfg;*.key;snapcraft-login"},
-			{DisplayName: "All files", Pattern: "*.*"},
-		},
+		Title: "Choose your exported Snap Store login file (any name)",
 	})
 	if err != nil || sel == "" {
 		return AuthResult{OK: false, Error: "no file chosen"}
@@ -305,8 +309,9 @@ type UploadResult struct {
 
 // Upload runs `snapcraft upload <file> --release=<channel>` (inside WSL on
 // Windows), streaming each output line to the frontend via the "log" event,
-// and returns the exit code.
-func (a *App) Upload(snapPath, channel, snapName string) UploadResult {
+// and returns the exit code. The UI always passes "edge"; snapcraft reads the
+// snap's name from inside the file.
+func (a *App) Upload(snapPath, channel string) UploadResult {
 	arch := a.InspectSnap(snapPath).Arch
 	tool, ok := locateTool("snapcraft")
 	if !ok {

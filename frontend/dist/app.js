@@ -149,14 +149,32 @@
     }
   }
 
+  // Like Transporter: pick and put, nothing to type. Builds always go to
+  // edge; promotion to a release channel happens in the Snap Store.
+  const CHANNEL = "edge";
+
+  // The snap's name comes from the picked files (AMD64 first).
+  function snapName() {
+    const f = state.files.amd64 || state.files.arm64;
+    return f && f.name ? f.name : "";
+  }
+
+  // The two slots should hold the same snap; different names is almost
+  // always a mistake, so say so (without blocking).
+  function checkSameSnap() {
+    const a = state.files.amd64, b = state.files.arm64;
+    if (a && b && a.name && b.name && a.name !== b.name) {
+      logLine(`⚠ The AMD64 and ARM64 files are different snaps (${a.name} vs ${b.name}).`, "l-err");
+    }
+  }
+
   async function addFile(arch, path) {
     const info = await App().InspectSnap(path);
     state.files[arch] = info;
     renderSlot(arch);
     logLine(`Added ${arch}: ${info.name} ${info.version} (${info.arch_label})`);
     if (!info.valid && info.note) logLine("  ⚠ " + info.note, "l-err");
-    const nameInput = $("#snap-name");
-    if (!nameInput.value && info.name) nameInput.value = info.name;
+    checkSameSnap();
     updateDeliverState();
   }
 
@@ -181,8 +199,7 @@
     state.files[arch] = info;
     renderSlot(arch);
     logLine(`Added ${arch}: ${info.name} ${info.version} (${info.arch_label})`);
-    const nameInput = $("#snap-name");
-    if (!nameInput.value && info.name) nameInput.value = info.name;
+    checkSameSnap();
     updateDeliverState();
   }
 
@@ -212,8 +229,7 @@
 
   async function deliver() {
     if (state.uploading) return;
-    const channel = $("#channel").value;
-    const name = $("#snap-name").value.trim();
+    const channel = CHANNEL;
     const targets = ["amd64", "arm64"].filter((a) => state.files[a]);
     if (!targets.length) return;
 
@@ -224,7 +240,7 @@
     for (const arch of targets) {
       setSlotState(arch, "Uploading…", "busy");
       setBar(arch, 0, true);
-      const res = await App().Upload(state.files[arch].path, channel, name);
+      const res = await App().Upload(state.files[arch].path, channel);
       setBar(arch, res && res.code === 0 ? 100 : 0, false);
       if (res && res.code === 0) {
         setSlotState(arch, "Delivered ✓", "ok");
@@ -240,7 +256,7 @@
   }
 
   async function openDashboard() {
-    await App().OpenDashboard($("#snap-name").value.trim());
+    await App().OpenDashboard(snapName());
   }
 
   // ---- drag & drop (Wails native file drop -> real paths) ----------------
@@ -263,7 +279,6 @@
     $("#btn-dashboard").addEventListener("click", openDashboard);
     $("#btn-clear-log").addEventListener("click", () => ($("#log").textContent = ""));
     $("#env-badge").addEventListener("click", refreshEnv);
-    $("#snap-name").addEventListener("input", updateDeliverState);
     $$(".slot__pick").forEach((b) => b.addEventListener("click", () => pickFile(b.dataset.arch)));
     $$(".slot__clear").forEach((b) =>
       b.addEventListener("click", (e) => clearFile(e.target.closest(".slot").dataset.arch))

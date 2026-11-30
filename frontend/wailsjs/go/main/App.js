@@ -30,6 +30,6 @@ export function PickSnap(arg1) {
   return window['go']['main']['App']['PickSnap'](arg1);
 }
 
-export function Upload(arg1, arg2, arg3) {
-  return window['go']['main']['App']['Upload'](arg1, arg2, arg3);
+export function Upload(arg1, arg2) {
+  return window['go']['main']['App']['Upload'](arg1, arg2);
 }

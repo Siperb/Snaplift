@@ -438,6 +438,10 @@ snapcraft-login
 *.snapcraft-login
 snap-auth*
 *.login
+*.auth
+*.cred
+*.creds
+*.credentials
 # Snap packages being uploaded
 *.snap
 # Wails build output (also covered by **/[Bb]in/* above)

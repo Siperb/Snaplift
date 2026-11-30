@@ -40,12 +40,6 @@
     </div>
   </section>
 
-  <!-- Snap name field -->
-  <section class="namebar">
-    <label class="namebar__label" for="snap-name">Snap name</label>
-    <input id="snap-name" class="namebar__input" type="text" placeholder="e.g. siperb-phone (used for status &amp; the dashboard)" />
-  </section>
-
   <!-- Architecture slots -->
   <main class="slots">
     <div class="slot" data-arch="amd64">
@@ -101,13 +95,8 @@
 
   <!-- Action bar -->
   <section class="actionbar">
-    <div class="actionbar__channel">
-      <label for="channel">Channel</label>
-      <select id="channel">
-        <option value="edge" selected>edge</option>
-        <option value="beta">beta</option>
-        <option value="candidate">candidate</option>
-      </select>
+    <div class="actionbar__channel" title="Builds go to the edge channel for testing; promote them in the Snap Store.">
+      Delivers to <span class="channel-chip">edge</span>
     </div>
     <div class="actionbar__spacer"></div>
     <button id="btn-dashboard" class="btn btn--ghost">Open Snap Store → promote to release</button>

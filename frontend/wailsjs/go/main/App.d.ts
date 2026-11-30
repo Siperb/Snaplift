@@ -16,4 +16,4 @@ export function OpenDashboard(arg1:string):Promise<string>;
 
 export function PickSnap(arg1:string):Promise<string>;
 
-export function Upload(arg1:string,arg2:string,arg3:string):Promise<main.UploadResult>;
+export function Upload(arg1:string,arg2:string):Promise<main.UploadResult>;

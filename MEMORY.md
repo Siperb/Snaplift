@@ -19,18 +19,26 @@
   via `window.go.main.App.*`. Upload output streams to the UI over the Wails `log` event.
 - **Auth = exported login file** from `snapcraft export-login`. Found next to the app (on
   macOS, the folder *containing* the `.app` bundle) by filename pattern
-  (`snapcraft-login`, `snap-auth*`, …), else by content sniff (a long token line, or
-  "macaroon" / "exported login"). Dotfiles and README/requirements/etc. are excluded: a
-  loose "contains snapcraft" sniff matched `.gitignore`. **Import auth file…** copies the
-  chosen file to `snapcraft-login` next to the app (falls back to using it in place if that
-  folder is read-only). Passed to snapcraft via `SNAPCRAFT_STORE_CREDENTIALS`; the app never
+  (`snapcraft-login`, `snap-auth*`, `*.auth`, `*.cred`, `*.credentials`, …), else by content
+  sniff (a long token line, or "macaroon" / "exported login") on extension-less, `.txt`,
+  `.login`, `.cfg`, `.key`, `.auth`, `.cred` files. Dotfiles and README/requirements/etc. are
+  excluded: a loose "contains snapcraft" sniff matched `.gitignore`. **Import auth file…**
+  accepts **any** file (no picker filter) and copies it to `snapcraft-login` next to the app
+  (falls back to using it in place if that folder is read-only); the amber dot flags content
+  that doesn't look like a login. Passed to snapcraft via `SNAPCRAFT_STORE_CREDENTIALS`; the app never
   sees a password or 2FA.
 - **Always both architectures:** two slots, AMD64 and ARM64. Arch, name and version come from
   the filename `<name>_<version>_<arch>.snap` (aliases `x86_64` → amd64, `aarch64` → arm64).
   The squashfs magic `hsqs` is checked. A mismatched slot shows "Arch mismatch?". A dropped
   file is routed to the slot matching its detected arch.
-- **Upload:** `snapcraft upload <file> --release=<channel>` per arch, one after the other.
-  Channel defaults to `edge`; `beta` / `candidate` can be picked. Exit code 0 = delivered.
+- **Pick and put, like Transporter (Conrad's rule):** no fields to type in. The snap's
+  name comes from the picked files (AMD64 first) and only feeds "Open Snap Store"
+  (`snapcraft.io/<name>/releases`). With no files picked, that button opens the general
+  snaps list. If the two slots hold different snap names, the log warns (non-blocking).
+- **Upload:** `snapcraft upload <file> --release=edge` per arch, one after the other. The
+  channel is fixed at **edge** (shown as a "Delivers to edge" chip, no picker; `CHANNEL` in
+  `app.js`). Promotion is done in the Snap Store. snapcraft reads the name from inside the
+  snap, so `Upload(path, channel)` takes no name. Exit code 0 = delivered.
 - **Tool detection (`tools.go`):** `snapcraft` and `snap` are looked for natively first (PATH,
   then `/snap/bin`, `/usr/local/bin`, `/opt/homebrew/bin`, `/usr/bin`, `~/.local/bin`).
   **On Windows they fall back to WSL:** `wsl.exe -e sh -lc "command -v snapcraft || /snap/bin/…"`
@@ -64,6 +72,11 @@
   `wails build`.
 - macOS hidden-inset title bar: the header needs `--wails-draggable: drag` (or the window
   can't be moved) and `body.is-mac` left padding to clear the traffic lights.
+- Wails file-picker filters on macOS: every filter's patterns are merged into **one**
+  allowed-extensions list (`darwin/dialog.go`), with no "All files" choice, so `*.*` doesn't
+  help and a bare name like `snapcraft-login` is read as an extension. Pass **no**
+  filter when any file must be pickable (`WailsContext.m`: no filter means no
+  restriction).
 - `wsl.exe` exists on Windows even before WSL is installed (an inbox stub), so check that a
   distro actually runs (`wslUsable`), not just that the exe exists.
 - `wsl.exe`'s own messages can be UTF-16 (NUL bytes between letters). Set `WSL_UTF8=1` and
@@ -75,7 +88,10 @@
   WSL call can take seconds to start the distro (the badge shows "Checking…"); `snap` inside
   WSL needs systemd (`[boot] systemd=true`); WSLENV forwarding with the real credential.
 - **Code signing** is not set up (Apple Developer ID + notarization; Windows cert), so
-  unsigned builds warn on first run. Candidate: the AWS Secrets Manager setup in
+  unsigned builds warn on first run. The workaround for each OS is in README "First launch".
+  Windows 11 Smart App Control hard-blocks unsigned apps with no override, so those PCs
+  need a signed build. The Developer ID Application cert is a different type from the Mac
+  App Store certs in the Electron pipeline. Candidate: the AWS Secrets Manager setup in
   `../_memory/2026-11-25-mac-store-signing-secrets.md`.
 - **Untested:** the local `build.bat` (CI's Windows build works), and the released
   Windows `.exe` has not been launched on a real Windows machine.
@@ -171,3 +187,57 @@ in `proc_windows.go`). The badge shows "· WSL" and "Checking…" during re-chec
 Result: All 10 tests pass on macOS (including native snapcraft found, not via WSL). The
 Windows `go vet` is clean, and a real Windows GUI `.exe` cross-compiles, as does the
 Windows test binary. Not yet run on a real Windows machine. Version 0.0.3.
+
+-------------------------
+
+Date: 2026-11-30  
+Title: Release v0.0.3 published; tests now run in CI on Windows + macOS  
+Summary: Committed `9681730 Version 0.0.3` and pushed it to `main` and `release`. Actions run
+46400226861 passed: the new Test step succeeded on windows-latest and macos-latest, then both
+builds ran.  
+Result: https://github.com/Siperb/Snaplift/releases/tag/v0.0.3 with
+`Snaplift_0.0.3_windows-amd64.exe` (11.3 MB) and `Snaplift_0.0.3_macos-universal.zip`
+(6.8 MB). An upload through WSL on a real Windows PC is still untested.
+
+-------------------------
+
+Date: 2026-11-30  
+Title: First-launch steps for unsigned builds (README)  
+Summary: Conrad downloaded the v0.0.3 Mac app from the Release and it was blocked.
+Diagnosis on macOS 26.5.2: the app was intact (universal, ad-hoc signature valid) but
+carried Chrome's quarantine flag, and Gatekeeper rejected it (no Developer ID).
+Right-click → Open no longer bypasses this on macOS 15+. Conrad opened it via Privacy &
+Security → Open Anyway (or `xattr -dr com.apple.quarantine`). Added a README "First launch"
+section covering macOS (Open Anyway, or the xattr command) and Windows (SmartScreen More
+info → Run anyway, Properties → Unblock, or `Unblock-File` with a wildcard; the Smart App
+Control hard block).  
+Result: Docs only. Version 0.0.4.
+
+-------------------------
+
+Date: 2026-11-30  
+Title: Auth file: any name or extension  
+Summary: Conrad runs Snaplift from the Desktop (macOS wouldn't let him put it in
+Applications). Import couldn't select his `.auth` login. Cause: the picker filter
+(`*.txt;*.login;*.cfg;*.key;snapcraft-login` + `*.*`), which Wails on macOS merges into one
+allowed-extensions list, so `.auth` was greyed out (as was a file named `snapcraft-login`).
+Fix: Import has no filter (any file; content checked afterwards), and auto-locate now
+recognises `*.auth` / `*.cred` / `*.creds` / `*.credentials` by name and sniffs those
+extensions too. `.gitignore` now covers those patterns. Added `auth_test.go` (4 tests).  
+Result: 14/14 tests pass on macOS, Windows `go vet` is clean, and the 0.0.4 Mac build
+launches. The picker itself wasn't clicked through in this session; the no-filter =
+no-restriction behaviour was confirmed in the Wails source. Still Version 0.0.4.
+
+-------------------------
+
+Date: 2026-11-30  
+Title: Pick and put: removed the Snap name field and the channel picker  
+Summary: Conrad: "like Transporter, it should just be pick and put." Removed the typed
+Snap name field: the name now comes from the picked files, and only the Open Snap Store
+button uses it. Removed the edge/beta/candidate dropdown, which was my addition; the brief
+was always edge (TestFlight-like) with promotion in the Snap Store. It's now a fixed
+"Delivers to edge" chip. `Upload` lost its unused name argument. Added a non-blocking
+warning when the AMD64 and ARM64 files are different snaps.  
+Result: No leftover references; `app.js` parses; tests and Windows `go vet` pass; the
+0.0.4 build launches; the binding regenerated as `Upload(arg1, arg2)`. The new layout
+wasn't viewed by eye in this session. Still Version 0.0.4.
