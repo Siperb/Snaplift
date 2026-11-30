@@ -239,6 +239,9 @@ func manualWSLPath(p string) string {
 // key, so appending overrides safely.
 func toolEnv(t snapTool, cred string) []string {
 	env := append(os.Environ(), "PYTHONUNBUFFERED=1")
+	if !t.ViaWSL && runtime.GOOS != "windows" {
+		env = append(env, "PATH="+childPath(t.Path, os.Getenv("PATH")))
+	}
 	if cred != "" {
 		env = append(env, "SNAPCRAFT_STORE_CREDENTIALS="+cred)
 	}
@@ -253,6 +256,55 @@ func toolEnv(t snapTool, cred string) []string {
 		env = append(env, "WSLENV="+forward, "WSL_UTF8=1")
 	}
 	return env
+}
+
+// childPath is the PATH for a native child process. An app launched from
+// Finder gets launchd's bare PATH (/usr/bin:/bin:/usr/sbin:/sbin), without
+// /opt/homebrew/bin, so snapcraft could not run its own helper `unsquashfs`
+// ("FileNotFoundError ... 'unsquashfs'"). Order: the tool's own folder first
+// (its helpers are installed alongside it), then the inherited PATH unchanged,
+// then the usual tool folders as a fallback. Duplicates are dropped.
+func childPath(toolPath, current string) string {
+	var dirs []string
+	if toolPath != "" {
+		dirs = append(dirs, filepath.Dir(toolPath))
+	}
+	dirs = append(dirs, filepath.SplitList(current)...)
+	dirs = append(dirs, candidateDirs()...)
+	seen := map[string]bool{}
+	var out []string
+	for _, d := range dirs {
+		if d == "" || seen[d] {
+			continue
+		}
+		seen[d] = true
+		out = append(out, d)
+	}
+	return strings.Join(out, string(os.PathListSeparator))
+}
+
+// lookPathIn finds an executable in an explicit PATH list.
+func lookPathIn(name, pathList string) string {
+	for _, d := range filepath.SplitList(pathList) {
+		p := filepath.Join(d, name)
+		if fi, err := os.Stat(p); err == nil && !fi.IsDir() && fi.Mode()&0o111 != 0 {
+			return p
+		}
+	}
+	return ""
+}
+
+// missingHelper explains a helper that snapcraft needs but can't find, or
+// returns "". On macOS (Homebrew snapcraft) uploading unpacks the snap with
+// unsquashfs; snap-installed snapcraft on Linux / WSL bundles its own.
+func missingHelper(t snapTool) string {
+	if t.ViaWSL || runtime.GOOS != "darwin" {
+		return ""
+	}
+	if lookPathIn("unsquashfs", childPath(t.Path, os.Getenv("PATH"))) == "" {
+		return "snapcraft needs unsquashfs to read the snap, and it isn't installed. Install it with: brew install squashfs"
+	}
+	return ""
 }
 
 // ---------------------------------------------------------------------------

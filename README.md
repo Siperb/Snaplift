@@ -195,7 +195,9 @@ The file can have **any name or extension** (`snapcraft-login`, `siperb.auth`,
 - **`snapcraft` must be installed** on the machine doing the upload. This app is
   a visual front-end; it does not bundle snapcraft. snapcraft is Linux-first
   (`sudo snap install snapcraft --classic`); on macOS use Homebrew
-  (`brew install snapcraft`). Red badge ⇒ upload disabled until it is found;
+  (`brew install snapcraft`, which also installs `squashfs`: snapcraft runs
+  `unsquashfs` to read the snap before uploading; if it's missing, Snaplift says
+  `brew install squashfs`). Red badge ⇒ upload disabled until it is found;
   the app shows the exact install steps for your OS.
 - **Windows: snapcraft runs inside WSL.** Snaplift finds it there and runs the
   upload through `wsl.exe`. The badge shows "· WSL", file paths are converted with

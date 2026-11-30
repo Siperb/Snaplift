@@ -52,6 +52,10 @@
   environment, forwarded with `WSLENV=…:SNAPCRAFT_STORE_CREDENTIALS/u:PYTHONUNBUFFERED/u`,
   never on the command line. `WSL_UTF8=1` is set, and stray UTF-16 NULs and `\r` progress
   redraws are cleaned out of every output line.
+- **Child PATH (native, macOS/Linux):** `toolEnv` sets PATH = `childPath`: the tool's folder
+  first, then the inherited PATH unchanged, then the usual tool folders. Before uploading
+  on macOS, `missingHelper` checks that `unsquashfs` is reachable and says
+  `brew install squashfs` if not. WSL runs keep their PATH.
 - **No console windows on Windows:** every child process goes through `snapTool.command`,
   which calls `hideConsole` (`CREATE_NO_WINDOW`, in `proc_windows.go`).
 - **Tests:** `go test ./...` (`tools_test.go`) covers path conversion, the WSL env hand-off,
@@ -72,6 +76,9 @@
   `wails build`.
 - macOS hidden-inset title bar: the header needs `--wails-draggable: drag` (or the window
   can't be moved) and `body.is-mac` left padding to clear the traffic lights.
+- **Finder-launched apps get a bare PATH** (`/usr/bin:/bin:/usr/sbin:/sbin`, no
+  `/opt/homebrew/bin`). Finding snapcraft by absolute path isn't enough: snapcraft's own
+  subprocesses (`unsquashfs`) use the PATH it inherits. Terminal launches hide the bug.
 - Wails file-picker filters on macOS: every filter's patterns are merged into **one**
   allowed-extensions list (`darwin/dialog.go`), with no "All files" choice, so `*.*` doesn't
   help and a bare name like `snapcraft-login` is read as an extension. Pass **no**
@@ -241,3 +248,33 @@ warning when the AMD64 and ARM64 files are different snaps.
 Result: No leftover references; `app.js` parses; tests and Windows `go vet` pass; the
 0.0.4 build launches; the binding regenerated as `Upload(arg1, arg2)`. The new layout
 wasn't viewed by eye in this session. Still Version 0.0.4.
+
+-------------------------
+
+Date: 2026-11-30  
+Title: Release v0.0.4 published  
+Summary: Committed `594fa7a Version 0.0.4` (auth file with any extension, pick and put UI,
+README first-launch steps) and pushed it to `main` and `release`. Actions run 46403142345:
+Test and Build passed on windows-latest and macos-latest.  
+Result: https://github.com/Siperb/Snaplift/releases/tag/v0.0.4 with
+`Snaplift_0.0.4_windows-amd64.exe` (11.3 MB) and `Snaplift_0.0.4_macos-universal.zip`
+(6.8 MB).
+
+-------------------------
+
+Date: 2026-11-30  
+Title: First real upload failed: snapcraft couldn't find unsquashfs  
+Summary: Conrad's first real delivery (siperb 1.11.245, amd64 + arm64, v0.0.4 launched from
+the Desktop) failed for both arches: "Unsquashing snap file …", then "snapcraft internal
+error: FileNotFoundError(2, …)", exit 70. The snapcraft log named `unsquashfs`. It *was*
+installed (`/opt/homebrew/bin`, Homebrew squashfs, a snapcraft dependency), but the
+Finder-launched app passes launchd's bare PATH, and snapcraft (found by absolute path) then
+couldn't find its helper. Fix: `childPath` / `toolEnv` give native children the tool's
+folder + inherited PATH + the usual folders; `missingHelper` adds a macOS pre-check with a
+`brew install squashfs` hint. Added `path_test.go` (5 tests, including a Finder-PATH
+reproduction).  
+Result: 19/19 tests pass; Windows `go vet` is clean. End-to-end with the real snapcraft
+9.2.0 on a dummy snap, store URLs pointed at 127.0.0.1:9 and a fake credential: the bare
+PATH reproduces the exact failure (exit 70, unsquashfs); the new PATH unsquashes fine and
+stops only at the fake credential. Version 0.0.5. A real upload with Conrad's credentials
+is still to be confirmed by Conrad.

@@ -318,6 +318,10 @@ func (a *App) Upload(snapPath, channel string) UploadResult {
 		a.emitLog("ERROR: snapcraft not found. " + installHint())
 		return UploadResult{Code: 127, Arch: arch}
 	}
+	if msg := missingHelper(tool); msg != "" {
+		a.emitLog("ERROR: " + msg)
+		return UploadResult{Code: 127, Arch: arch}
+	}
 
 	target := snapPath
 	if tool.ViaWSL {

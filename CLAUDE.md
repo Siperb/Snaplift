@@ -61,6 +61,10 @@ Cross-repo matters also get a note in the workspace-level `../_memory/`.
 - `snapcraft-login` is a bearer credential: `.gitignore` covers it; never commit it.
 - Start every child process through `snapTool.command` (or call `hideConsole`), otherwise
   Windows flashes a console window per call.
+- Never rely on the inherited PATH for native child processes: an app launched from Finder
+  gets launchd's bare `/usr/bin:/bin:/usr/sbin:/sbin`. `toolEnv` sets PATH via `childPath`
+  (tool's folder → inherited PATH → usual tool folders). Without it, Homebrew snapcraft
+  can't find `unsquashfs` and fails with `FileNotFoundError` (exit 70).
 - Pass the store credential in the environment only (`toolEnv`; into WSL via `WSLENV`
   `/u`), never as a command-line argument.
 - `wsl.exe` exists on Windows even before WSL is installed; use `wslUsable()` to know
