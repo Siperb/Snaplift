@@ -62,6 +62,12 @@ jobs:
         with:
           go-version-file: go.mod
 
+      # Runs the unit tests on each OS (incl. the WSL helpers on real Windows);
+      # a failing test stops the release.
+      - name: Test
+        shell: bash
+        run: go test -count=1 ./...
+
       - name: Install Wails (version pinned by go.mod)
         shell: bash
         run: go install github.com/wailsapp/wails/v2/cmd/wails@$(go list -m -f '{{.Version}}' github.com/wailsapp/wails/v2)

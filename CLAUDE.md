@@ -25,7 +25,10 @@ Cross-repo matters also get a note in the workspace-level `../_memory/`.
 |------|---------|
 | `CLAUDE.md`, `MEMORY.md` | This guide + the persistent memory (always use both) |
 | `main.go` | Wails app: window options, bindings, native file drop |
-| `app.go` | Backend bound to JS (`window.go.main.App.*`): tool detection, auth file, snap inspection, upload (streams `log` events) |
+| `app.go` | Backend bound to JS (`window.go.main.App.*`): auth file, snap inspection, upload (streams `log` events), dashboard |
+| `tools.go` | snapcraft/snap detection and execution: native, or inside WSL on Windows (`snapTool.command`) |
+| `proc_windows.go` / `proc_other.go` | `hideConsole`: no console window per child process on Windows |
+| `tools_test.go` | Unit tests (`go test ./...`); CI runs them on Windows + macOS before building |
 | `version.go` | `Version` (`__VERSION__` placeholder) + `GetVersion()` |
 | `wails.json` | Wails config; `info.productVersion` holds `__VERSION__` |
 | `frontend/dist/` | Plain HTML/CSS/JS UI, no bundler or npm |
@@ -56,4 +59,12 @@ Cross-repo matters also get a note in the workspace-level `../_memory/`.
 - A placeholder `productVersion` fails the Windows build: build via `build.bat` or CI,
   not a bare `wails build`.
 - `snapcraft-login` is a bearer credential: `.gitignore` covers it; never commit it.
-- No test harness yet: verify with `./build.sh`, then launch `build/bin/Snaplift.app`.
+- Start every child process through `snapTool.command` (or call `hideConsole`), otherwise
+  Windows flashes a console window per call.
+- Pass the store credential in the environment only (`toolEnv`; into WSL via `WSLENV`
+  `/u`), never as a command-line argument.
+- `wsl.exe` exists on Windows even before WSL is installed; use `wslUsable()` to know
+  whether a distro actually runs.
+- Verify: `go test ./...`, then `./build.sh` and launch `build/bin/Snaplift.app`. Check
+  Windows code from a Mac with
+  `GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go vet -tags desktop,production ./...`.

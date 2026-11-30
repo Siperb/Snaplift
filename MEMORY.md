@@ -31,9 +31,24 @@
   file is routed to the slot matching its detected arch.
 - **Upload:** `snapcraft upload <file> --release=<channel>` per arch, one after the other.
   Channel defaults to `edge`; `beta` / `candidate` can be picked. Exit code 0 = delivered.
-- **Tool detection:** `snapcraft` and `snap` on PATH, then `/snap/bin`, `/usr/local/bin`,
-  `/opt/homebrew/bin`, `/usr/bin`, `~/.local/bin`. Upload stays disabled until snapcraft
-  is found and an auth file is set.
+- **Tool detection (`tools.go`):** `snapcraft` and `snap` are looked for natively first (PATH,
+  then `/snap/bin`, `/usr/local/bin`, `/opt/homebrew/bin`, `/usr/bin`, `~/.local/bin`).
+  **On Windows they fall back to WSL:** `wsl.exe -e sh -lc "command -v snapcraft || /snap/bin/…"`
+  in the default distro. A login shell is used so `/snap/bin` is on PATH. The badge shows
+  "· WSL". If snapcraft is missing, `EnvReport.hint` gives the exact install steps for the OS
+  (Windows says whether WSL itself or only snapcraft is missing). Upload stays disabled until
+  snapcraft is found and an auth file is set.
+- **Uploads through WSL:** the `.snap` path is converted with `wsl.exe -e wslpath -a`
+  (fallback `C:\…` → `/mnt/c/…`). Runs as `wsl.exe -e /snap/bin/snapcraft upload …` (no shell,
+  so no quoting issues). The credential goes in only as `SNAPCRAFT_STORE_CREDENTIALS` in the
+  environment, forwarded with `WSLENV=…:SNAPCRAFT_STORE_CREDENTIALS/u:PYTHONUNBUFFERED/u`,
+  never on the command line. `WSL_UTF8=1` is set, and stray UTF-16 NULs and `\r` progress
+  redraws are cleaned out of every output line.
+- **No console windows on Windows:** every child process goes through `snapTool.command`,
+  which calls `hideConsole` (`CREATE_NO_WINDOW`, in `proc_windows.go`).
+- **Tests:** `go test ./...` (`tools_test.go`) covers path conversion, the WSL env hand-off,
+  credential-not-on-command-line, output clean-up and native detection. CI runs the tests on
+  Windows and macOS before building, so a failure blocks the release.
 - **Versioning / CI:** Siperb convention, as described in `CLAUDE.md`. `VERSION` file;
   `__VERSION__` placeholders in `wails.json` + `version.go`; `Version X.Y.Z` commits; push
   to `release` builds and publishes GitHub Release `v<VERSION>`.
@@ -49,17 +64,21 @@
   `wails build`.
 - macOS hidden-inset title bar: the header needs `--wails-draggable: drag` (or the window
   can't be moved) and `body.is-mac` left padding to clear the traffic lights.
+- `wsl.exe` exists on Windows even before WSL is installed (an inbox stub), so check that a
+  distro actually runs (`wslUsable`), not just that the exe exists.
+- `wsl.exe`'s own messages can be UTF-16 (NUL bytes between letters). Set `WSL_UTF8=1` and
+  strip NULs (`cleanOutput` / `displayLine`).
 
 ### Open questions
-- **Windows can't see snapcraft yet.** On Windows, snapcraft lives inside WSL, not on the
-  Windows PATH, so `findTool` reports "not found". Needs a `wsl snapcraft …` fallback, with
-  `.snap` and auth paths translated to `/mnt/c/…` and the credential passed into WSL.
-  Not built.
+- **The WSL route is untested on a real Windows machine.** It is built (0.0.3), unit-tested,
+  and cross-compiles, but nobody has yet run an upload through WSL. Things to check: the first
+  WSL call can take seconds to start the distro (the badge shows "Checking…"); `snap` inside
+  WSL needs systemd (`[boot] systemd=true`); WSLENV forwarding with the real credential.
 - **Code signing** is not set up (Apple Developer ID + notarization; Windows cert), so
   unsigned builds warn on first run. Candidate: the AWS Secrets Manager setup in
   `../_memory/2026-11-25-mac-store-signing-secrets.md`.
-- **Never run yet:** the Windows build (`build.bat`) and the CI workflow (first run is the
-  first push to `release`).
+- **Untested:** the local `build.bat` (CI's Windows build works), and the released
+  Windows `.exe` has not been launched on a real Windows machine.
 - **Unverified visually:** the macOS title-bar fix (traffic-light padding, window drag) and
   the version label. No screen-recording permission in the session that made them.
 - **No real upload tested end to end** with a real `.snap` and real credentials.
@@ -124,3 +143,31 @@ this `MEMORY.md` (Architecture + Session Log, WebHID layout) and added the Memor
 that standing rule to `CLAUDE.md`. Logged the Windows/WSL snapcraft gap as the top open
 question.  
 Result: Docs only. Version 0.0.2.
+
+-------------------------
+
+Date: 2026-11-30  
+Title: First release: v0.0.2 published from the `release` branch  
+Summary: Created `release` from `main` (`b3d4b2f`) with `git push origin main:release`. The
+first CI run (Actions run 46396946016) passed both jobs: windows/amd64 and darwin/universal.
+softprops/action-gh-release published GitHub Release `v0.0.2` (not a draft or
+prerelease). Same pattern as Siperb-Electron's `build.yml`. The repo is public, so
+resellers can download without a GitHub account.  
+Result: https://github.com/Siperb/Snaplift/releases/tag/v0.0.2 with
+`Snaplift_0.0.2_windows-amd64.exe` (11.3 MB) and `Snaplift_0.0.2_macos-universal.zip`
+(6.8 MB). Both are unsigned. The Windows app can't find snapcraft in WSL yet.
+
+-------------------------
+
+Date: 2026-11-30  
+Title: Windows: run snapcraft inside WSL  
+Summary: Conrad asked for WSL support. Moved tool handling into `tools.go`: `snapTool`
+(native, or through `wsl.exe`), a WSL fallback for detection on Windows, `wslpath`
+conversion, the credential forwarded via `WSLENV` (never in the command line), `WSL_UTF8=1`
+plus NUL/`\r` clean-up, and per-OS install hints. Found and fixed a second Windows bug on
+the way: every child process opened a console window (`hideConsole` with `CREATE_NO_WINDOW`
+in `proc_windows.go`). The badge shows "· WSL" and "Checking…" during re-checks. Added
+`tools_test.go` (10 tests) and a `go test` step in CI before the build.  
+Result: All 10 tests pass on macOS (including native snapcraft found, not via WSL). The
+Windows `go vet` is clean, and a real Windows GUI `.exe` cross-compiles, as does the
+Windows test binary. Not yet run on a real Windows machine. Version 0.0.3.

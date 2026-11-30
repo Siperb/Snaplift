@@ -25,6 +25,7 @@ export namespace main {
 	    found: boolean;
 	    path: string;
 	    version: string;
+	    via: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new ToolStatus(source);
@@ -36,6 +37,7 @@ export namespace main {
 	        this.found = source["found"];
 	        this.path = source["path"];
 	        this.version = source["version"];
+	        this.via = source["via"];
 	    }
 	}
 	export class EnvReport {
@@ -43,6 +45,7 @@ export namespace main {
 	    ready: boolean;
 	    platform: string;
 	    app_dir: string;
+	    hint: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new EnvReport(source);
@@ -54,6 +57,7 @@ export namespace main {
 	        this.ready = source["ready"];
 	        this.platform = source["platform"];
 	        this.app_dir = source["app_dir"];
+	        this.hint = source["hint"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {

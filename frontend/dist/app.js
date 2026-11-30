@@ -46,6 +46,8 @@
   async function refreshEnv() {
     const a = App();
     if (!a) return;
+    $("#env-badge").className = "badge badge--muted";
+    $("#env-badge-text").textContent = "Checking…";
     const env = await a.DetectEnvironment();
     state.envReady = env.ready;
     const badge = $("#env-badge");
@@ -53,14 +55,16 @@
     const sc = env.tools.snapcraft;
     if (sc.found) {
       badge.className = "badge badge--ok";
-      text.textContent = "snapcraft " + (sc.version ? sc.version.replace(/^snapcraft\s*/i, "") : "found");
+      text.textContent = "snapcraft " + (sc.version ? sc.version.replace(/^snapcraft\s*/i, "") : "found") +
+        (sc.via === "wsl" ? " · WSL" : "");
       badge.title = sc.path;
+      if (sc.via === "wsl") logLine("Using snapcraft inside WSL: " + sc.path.replace(/^WSL:\s*/, ""));
     } else {
       badge.className = "badge badge--err";
       text.textContent = "snapcraft not found";
-      badge.title = "Install snapcraft and click to re-check";
+      badge.title = env.hint || "Install snapcraft and click to re-check";
       logLine("snapcraft CLI was not found on this machine.", "l-err");
-      logLine("Install it (Linux: `sudo snap install snapcraft --classic`; macOS: `brew install snapcraft`; Windows: via WSL), then click the badge to re-check.");
+      logLine((env.hint || "Install snapcraft.") + " Then click the badge to re-check.");
     }
     updateDeliverState();
   }

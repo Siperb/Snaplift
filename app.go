@@ -7,7 +7,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
-	"runtime"
 	"strings"
 
 	wr "github.com/wailsapp/wails/v2/pkg/runtime"
@@ -75,82 +74,7 @@ func normaliseArch(token string) string {
 	return ""
 }
 
-// ---------------------------------------------------------------------------
-// Tool detection
-// ---------------------------------------------------------------------------
-
-type ToolStatus struct {
-	Name    string `json:"name"`
-	Found   bool   `json:"found"`
-	Path    string `json:"path"`
-	Version string `json:"version"`
-}
-
-type EnvReport struct {
-	Tools    map[string]ToolStatus `json:"tools"`
-	Ready    bool                  `json:"ready"`
-	Platform string                `json:"platform"`
-	AppDir   string                `json:"app_dir"`
-}
-
-func candidateDirs() []string {
-	home, _ := os.UserHomeDir()
-	return []string{
-		"/snap/bin", "/usr/local/bin", "/opt/homebrew/bin", "/usr/bin",
-		filepath.Join(home, ".local", "bin"),
-	}
-}
-
-func findTool(cmd string) string {
-	if p, err := exec.LookPath(cmd); err == nil {
-		return p
-	}
-	suffixes := []string{""}
-	if runtime.GOOS == "windows" {
-		suffixes = []string{".exe", ".bat", ".cmd", ""}
-	}
-	for _, d := range candidateDirs() {
-		for _, s := range suffixes {
-			p := filepath.Join(d, cmd+s)
-			if fi, err := os.Stat(p); err == nil && !fi.IsDir() {
-				return p
-			}
-		}
-	}
-	return ""
-}
-
-func toolVersion(path string) string {
-	if path == "" {
-		return ""
-	}
-	out, err := exec.Command(path, "--version").CombinedOutput()
-	if err != nil && len(out) == 0 {
-		return ""
-	}
-	lines := strings.Split(strings.TrimSpace(string(out)), "\n")
-	if len(lines) > 0 {
-		return strings.TrimSpace(lines[0])
-	}
-	return ""
-}
-
-// DetectEnvironment reports snapcraft / snap availability.
-func (a *App) DetectEnvironment() EnvReport {
-	tools := map[string]ToolStatus{}
-	for _, name := range []string{"snapcraft", "snap"} {
-		p := findTool(name)
-		tools[name] = ToolStatus{
-			Name: name, Found: p != "", Path: p, Version: toolVersion(p),
-		}
-	}
-	return EnvReport{
-		Tools:    tools,
-		Ready:    tools["snapcraft"].Found,
-		Platform: runtime.GOOS,
-		AppDir:   appDir(),
-	}
-}
+// Tool detection (native + WSL) lives in tools.go.
 
 // ---------------------------------------------------------------------------
 // Auth (exported snapcraft login)
@@ -379,30 +303,38 @@ type UploadResult struct {
 	Arch string `json:"arch"`
 }
 
-// Upload runs `snapcraft upload <file> --release=<channel>`, streaming each
-// output line to the frontend via the "log" event, and returns the exit code.
+// Upload runs `snapcraft upload <file> --release=<channel>` (inside WSL on
+// Windows), streaming each output line to the frontend via the "log" event,
+// and returns the exit code.
 func (a *App) Upload(snapPath, channel, snapName string) UploadResult {
 	arch := a.InspectSnap(snapPath).Arch
-	sc := findTool("snapcraft")
-	if sc == "" {
-		a.emitLog("ERROR: snapcraft not found.")
+	tool, ok := locateTool("snapcraft")
+	if !ok {
+		a.emitLog("ERROR: snapcraft not found. " + installHint())
 		return UploadResult{Code: 127, Arch: arch}
 	}
 
-	args := []string{"upload", snapPath}
+	target := snapPath
+	if tool.ViaWSL {
+		target = toWSLPath(snapPath)
+	}
+	args := []string{"upload", target}
 	if channel != "" {
 		args = append(args, "--release="+channel)
 	}
-	a.emitLog("$ snapcraft " + strings.Join(args, " "))
-
-	cmd := exec.Command(sc, args...)
-	cmd.Dir = filepath.Dir(snapPath)
-	cmd.Env = append(os.Environ(), "PYTHONUNBUFFERED=1")
-	if a.authPath != "" {
-		if cred := readCredential(a.authPath); cred != "" {
-			cmd.Env = append(cmd.Env, "SNAPCRAFT_STORE_CREDENTIALS="+cred)
-		}
+	prefix := "$ snapcraft "
+	if tool.ViaWSL {
+		prefix = "$ wsl snapcraft "
 	}
+	a.emitLog(prefix + strings.Join(args, " "))
+
+	cred := ""
+	if a.authPath != "" {
+		cred = readCredential(a.authPath)
+	}
+	cmd := tool.command(context.Background(), args...)
+	cmd.Dir = filepath.Dir(snapPath)
+	cmd.Env = toolEnv(tool, cred)
 
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
@@ -418,7 +350,9 @@ func (a *App) Upload(snapPath, channel, snapName string) UploadResult {
 	scanner := bufio.NewScanner(stdout)
 	scanner.Buffer(make([]byte, 0, 64*1024), 1024*1024)
 	for scanner.Scan() {
-		a.emitLog(scanner.Text())
+		if ln := displayLine(scanner.Text()); ln != "" {
+			a.emitLog(ln)
+		}
 	}
 	code := 0
 	if err := cmd.Wait(); err != nil {

@@ -132,9 +132,16 @@ Put the resulting `snapcraft-login` next to Snaplift (or import it).
 - **`snapcraft` must be installed** on the machine doing the upload. This app is
   a visual front-end; it does not bundle snapcraft. snapcraft is Linux-first
   (`sudo snap install snapcraft --classic`); on macOS use Homebrew
-  (`brew install snapcraft`). On Windows snapcraft runs inside WSL, which
-  Snaplift can't call into yet (see `MEMORY.md`, Open questions). Red badge ⇒
-  upload disabled until it is found.
+  (`brew install snapcraft`). Red badge ⇒ upload disabled until it is found;
+  the app shows the exact install steps for your OS.
+- **Windows: snapcraft runs inside WSL.** Snaplift finds it there and runs the
+  upload through `wsl.exe`. The badge shows "· WSL", file paths are converted with
+  `wslpath`, and the login is passed in through `WSLENV`, never on the command line.
+  One-time setup:
+  1. PowerShell as administrator: `wsl --install`, then restart (installs Ubuntu).
+  2. In the Ubuntu terminal: `sudo snap install snapcraft --classic`.
+     If `snap` says systemd isn't running, add `[boot]` / `systemd=true` to
+     `/etc/wsl.conf`, run `wsl --shutdown` in PowerShell, and try again.
 - Uploading only **delivers** to a channel. Promotion to a public release
   channel is done by logging in to the Snap Store dashboard — use the in-app
   button.
@@ -147,7 +154,10 @@ Put the resulting `snapcraft-login` next to Snaplift (or import it).
 CLAUDE.md, MEMORY.md    project guide + persistent memory (decisions, session log)
 VERSION                 the version (Siperb convention)
 main.go                 Wails app: window, options, bindings
-app.go                  backend: tool detection, auth, snap inspection, upload
+app.go                  backend: auth, snap inspection, upload, dashboard
+tools.go                snapcraft/snap detection: native, or inside WSL on Windows
+proc_*.go               hide console windows for child processes (Windows)
+tools_test.go           unit tests: `go test ./...` (CI runs them on Windows + macOS)
 version.go              Version (__VERSION__ placeholder) + GetVersion()
 wails.json              Wails project config (productVersion placeholder)
 frontend/dist/          the UI (index.html, style.css, app.js)
